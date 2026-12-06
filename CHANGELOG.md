@@ -4,6 +4,13 @@ Dated build history of the homelab. Newest entries at the top. This is append-on
 
 ---
 
+## 2026-12-06 — Shutdown for ~5 months (until about May 2027)
+
+- Added [`docs/shutdown-restart-2026-12.md`](./docs/shutdown-restart-2026-12.md): the shutdown and bring-up runbook (self-contained; older pages in `docs/` were not updated).
+- Data warehouse paused on Proxmox `lab-node`: nightly timer `dw-etl-daily.timer` disabled, last pipeline run and website export published, healthchecks.io check paused, exporter IAM key deactivated (not deleted; a new key replaces it at restart). The public site stays live on S3 + CloudFront with a "pipeline paused" notice.
+- Final backups: a `pg_dump` kept outside the nightly prune pattern (`/mnt/backups/final/`), manual vzdump of CT 210/220 and a Proxmox host-config tar, all copied off the NAS and sha256-verified.
+- CT 220 (`dw-etl`) and CT 210 (`dw-postgres`) powered off over SSH, in that order, after the vzdump finished.
+
 ## 2026-07-16 — Privacy architecture, WiFi gap identified, Mullvad rollout
 
 - Documented the distinct roles of each privacy layer (local browsing, ISP visibility, IP-based tracking, device-to-device access, fingerprinting, data-at-rest) and clarified that Tailscale and Mullvad are complementary, not redundant.
