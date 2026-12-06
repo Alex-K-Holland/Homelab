@@ -31,7 +31,7 @@ The NAS is currently the only copy of the photos and the warehouse backups. A fa
 - [ ] **Offline copy of Nextcloud photos** (`ssd-pool/apps/nextcloud-data`, ~26 GiB+) on an external drive. These are the files you can't get back.
 - [x] **Run a final scrub** on both pools and confirm 0 errors before powering down.
 - [x] **Final data warehouse backups** (done 2026-12-06, after the last pipeline run, ETL run 73 / export `e73`):
-  - [x] Final `pg_dump` on CT 210, written to **`/mnt/backups/final/dw-shutdown-2026-12-06.dump`** (513,571,820 bytes, PG 17.12, custom format). It sits in `final/` and its name doesn't match `dw_*.dump`, so the nightly cron's 14-day prune can't delete it (see Phase 4, step 8).
+  - [x] Final `pg_dump` on CT 210, written to **`/mnt/backups/final/dw-shutdown-2026-12-06.dump`** (513,571,820 bytes, PG 17.12, custom format). It sits in `final/` and its name doesn't match `dw_*.dump`, so the nightly cron's 14-day prune can't delete it (see Phase 4, step 7).
   - [x] Copied off the NAS with `scp` to the workstation, `~/homelab-final-backups/`. sha256 matches on both ends (checksum file next to it), and `pg_restore --list` reads the copy.
   - [x] Manual **vzdump** ("Backup now") of CT 210 and CT 220 to `truenas-dw`, plus `pve-host-config.tgz`. Both archives and the tar are in `~/homelab-final-backups/` too, sha256-verified.
   - [ ] Optional: copy `~/homelab-final-backups/` to the external drive as well. Nothing else should write to that drive: it holds the only offline photo copy. Don't format or re-encrypt it.
@@ -74,12 +74,8 @@ Done 2026-12-06, in this order. Disabling the timer came first, before the last 
 - [ ] **Desktop:** remove any `/mnt/nas-media` mount or fstab entry so boot doesn't hang waiting for the NAS.
 - [ ] Remove Nextcloud / Jellyfin bookmarks from other people's devices if anyone else used them.
 
-### 1.5 House network handoff (your housemates still need internet)
-Right now the house Wi-Fi is the R710 **behind** OPNsense. If you pull OPNsense and the AP, everyone loses Wi-Fi.
-- [ ] **Re-enable the Verizon gateway's Wi-Fi radios.**
-- [ ] Give the Verizon Wi-Fi the **same SSID, password and security type** as the R710, so housemates' devices reconnect on their own.
-- [ ] Tell housemates (and the subletter) beforehand. Check whether anyone has a device wired into the GS308E/JGS524 that needs to go straight into the Verizon gateway.
-- [ ] Test from a phone after the switch: internet works, and `curl ipinfo.io` shows the expected network.
+### 1.5 House network handoff
+Not needed.
 
 ---
 
@@ -94,7 +90,7 @@ Order: **compute before storage, storage before network.** (No UPS-triggered shu
    ```
 2. [ ] **Proxmox:** shut down `lab-node` (the only node) from the UI, or `poweroff` on its console.
 3. [ ] **TrueNAS:** stop the apps (Jellyfin, Nextcloud, Tailscale), then **System → Shut Down**. Don't export or disconnect the pools; a normal shutdown is right.
-4. [ ] **Hand the network over:** confirm the Verizon Wi-Fi is up (Phase 1.5), then power off the R710 (unplug the PoE injector).
+4. [ ] **R710:** power it off (unplug the PoE injector).
 5. [ ] **OPNsense:** Power → Power Off from the GUI (don't pull the plug).
 6. [ ] **Switches:** unplug the GS308E and JGS524.
 7. [ ] **UPS:** let it **fully charge** first (it charges while plugged in, even with no load), then turn it off and unplug it.
@@ -141,13 +137,12 @@ If gear was stored somewhere cold, **let it reach room temperature for a few hou
 2. [ ] **Switches:** reconnect using the port map, then power on.
 3. [ ] **OPNsense:** power on and confirm WAN up, DHCP serving VLAN 20, gateway `192.168.1.1`.
 4. [ ] **R710:** reconnect the PoE injector, confirm the SSID broadcasts and clients get `192.168.1.x` leases from OPNsense.
-5. [ ] **Turn the Verizon Wi-Fi off again** once the R710 is confirmed working (tell housemates first).
-6. [ ] **TrueNAS:** boot SSD on the **front USB header**. Then check:
+5. [ ] **TrueNAS:** boot SSD on the **front USB header**. Then check:
    - [ ] Both pools ONLINE and unlocked (if not, unlock with the saved keys).
    - [ ] **Run a scrub on both pools** before trusting them. Check SMART on all 8 drives.
    - [ ] Start apps: Tailscale → Nextcloud → Jellyfin. Confirm Nextcloud at `http://<tailscale-ip>:30027`.
-7. [ ] **Proxmox:** power on `lab-node` **only after TrueNAS is up**. Confirm the static IP on `vmbr0` and that the NFS storage to TrueNAS is reachable.
-8. [ ] **CT 210 and CT 220 start by themselves** (`onboot=1`). Check them right away:
+6. [ ] **Proxmox:** power on `lab-node` **only after TrueNAS is up**. Confirm the static IP on `vmbr0` and that the NFS storage to TrueNAS is reachable.
+7. [ ] **CT 210 and CT 220 start by themselves** (`onboot=1`). Check them right away:
    - [ ] `/mnt/backups` on CT 210 is mounted (`findmnt /mnt/backups`). If TrueNAS wasn't up when CT 210 booted, the mount is missing and the 06:00 UTC `pg_dump` would write into the container's own disk; remount (or restart the CT) before then.
    - [ ] **The pg_dump cron's prune:** CT 210 runs `pg_dump … -f /mnt/backups/dw_<date>.dump && find /mnt/backups -name "dw_*.dump" -mtime +14 -delete` at 06:00 UTC. On its first run after boot it deletes **every** December `dw_*.dump` (all are older than 14 days). That is expected. The final dump survives because it is in `final/` under a name that doesn't match `dw_*.dump`, and the off-NAS copy is in `~/homelab-final-backups/`. Leave `final/` alone.
    - [ ] On CT 220: `systemctl is-enabled dw-etl-daily.timer` still says `disabled`. Check `psql` connectivity to `dw` from CT 220.
@@ -183,7 +178,7 @@ Order matters: **new key first, timer last.** If the timer runs before a working
 5. [ ] **Re-enable the timer:** `systemctl enable --now dw-etl-daily.timer`, then `systemctl list-timers | grep dw-etl` shows the next 03:30 UTC run.
 6. [ ] **Healthchecks:** the first ping un-pauses the check "floods". After the first nightly run, confirm the `hc-ping: start/success sent` journal lines.
 7. [ ] **Delete the old, inactive exporter key** once a nightly export has succeeded with the new one. Then there is exactly one key, the active one.
-8. [ ] **Backups running again:** the nightly `pg_dump` (Phase 4, step 8), daily ZFS snapshots, and the weekly vzdump (Sun 05:00 host time, pool `dw` → `truenas-dw`, **keep-weekly=4**). The retention counts weeks that have a backup, so the 2026-12-06 archives are pruned after about four weekly runs; the copies in `~/homelab-final-backups/` are the keepers.
+8. [ ] **Backups running again:** the nightly `pg_dump` (Phase 4, step 7), daily ZFS snapshots, and the weekly vzdump (Sun 05:00 host time, pool `dw` → `truenas-dw`, **keep-weekly=4**). The retention counts weeks that have a backup, so the 2026-12-06 archives are pruned after about four weekly runs; the copies in `~/homelab-final-backups/` are the keepers.
 9. [ ] Update the data-warehouse `README.md` / `docs/` and the project status report.
 
 ### 5.3 Move photos back from Google to Nextcloud
