@@ -2,6 +2,8 @@
 
 A privacy-focused, self-hosted homelab: local media and file services, ISP-level privacy, and secure remote access to every personal device — no public port forwarding anywhere.
 
+> **Status (December 2026): offline until about May 2027.** The lab was shut down cleanly on 2026-12-06 (data warehouse paused, backups copied off the NAS); the shutdown and bring-up steps are in [`docs/shutdown-restart-2026-12.md`](./docs/shutdown-restart-2026-12.md). The sections below describe the lab as it runs.
+
 This README is a living snapshot of the **current state**. For the session-by-session history (including bugs hit and how they were fixed), see [`CHANGELOG.md`](./CHANGELOG.md). For topic-specific detail, see [`docs/`](./docs).
 
 ## Goals
